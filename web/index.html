@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Gerador de Texto IA</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #2c3e50; color: #ecf0f1; display: flex; justify-content: center; padding-top: 30px; margin: 0; }
+        .container { width: 800px; background: #34495e; padding: 30px; border-radius: 12px; box-shadow: 0 10px 20px rgba(0,0,0,0.3); }
+        h1 { text-align: center; margin-top: 0; color: #e67e22; }
+        .status-box { background: #2c3e50; padding: 10px; border-radius: 6px; margin-bottom: 20px; text-align: center; font-weight: bold; color: #bdc3c7; border-left: 4px solid #e67e22; }
+        label { display: block; margin-top: 15px; font-weight: bold; color: #ecf0f1; }
+        input[type="text"] { width: 100%; padding: 10px; border: none; border-radius: 6px; background: #2c3e50; color: #ecf0f1; font-size: 16px; box-sizing: border-box; }
+        input[type="range"] { width: 100%; margin-top: 5px; }
+        button { width: 100%; padding: 12px; margin-top: 20px; border: none; border-radius: 6px; cursor: pointer; font-size: 18px; font-weight: bold; color: white; transition: 0.2s; }
+        .btn-treinar { background: #3498db; }
+        .btn-treinar:hover { background: #2980b9; }
+        .btn-treinar:disabled { background: #7f8c8d; cursor: not-allowed; }
+        .btn-gerar { background: #27ae60; }
+        .btn-gerar:hover { background: #2ecc71; }
+        .btn-gerar:disabled { background: #7f8c8d; cursor: not-allowed; }
+        .output-box { background: #2c3e50; padding: 20px; border-radius: 6px; margin-top: 20px; min-height: 150px; border: 1px solid #7f8c8d; white-space: pre-wrap; font-family: 'Courier New', Courier, monospace; line-height: 1.6; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>✍️ Gerador de Texto IA</h1>
+        <div id="statusBox" class="status-box">Carregando status...</div>
+        
+        <button id="btnTreinar" class="btn-treinar" onclick="iniciarTreino()">Treinar IA (1000 épocas)</button>
+		
+		        <hr style="border: 0.5px solid #7f8c8d; margin: 25px 0;">
+        
+        <h3>📚 Enviar Novo Livro (PDF)</h3>
+        <input type="file" id="pdfInput" accept=".pdf" style="margin-bottom: 10px; width: 100%;">
+        <button id="btnUpload" class="btn-treinar" onclick="uploadPDF()">Extrair Texto e Treinar com PDF</button>
+
+        <hr style="border: 0.5px solid #7f8c8d; margin: 25px 0;">
+
+        <label>Texto Inicial (Seed):</label>
+        <input type="text" id="seedInput" value="Ao meio-dia, o sol" placeholder="Digite o início da história...">
+
+        <label>Criatividade (Temperatura): <span id="tempValor">0.8</span></label>
+        <input type="range" id="tempSlider" min="0.2" max="2.0" step="0.1" value="0.8" oninput="document.getElementById('tempValor').innerText = this.value">
+        
+        <label>Tamanho do Texto (caracteres): <span id="tamValor">300</span></label>
+        <input type="range" id="tamSlider" min="50" max="1000" step="50" value="300" oninput="document.getElementById('tamValor').innerText = this.value">
+
+        <button id="btnGerar" class="btn-gerar" onclick="gerarTexto()">Gerar Texto</button>
+
+        <div class="output-box" id="outputBox">O texto gerado pela IA aparecerá aqui...</div>
+    </div>
+
+    <script>
+        async function checarStatus() {
+            const res = await fetch('/status');
+            const txt = await res.text();
+            document.getElementById('statusBox').innerText = txt;
+            
+            const treinoAtivo = txt.includes('Treinando') || txt.includes('Carregando') || txt.includes('Iniciando');
+            document.getElementById('btnTreinar').disabled = treinoAtivo;
+            
+            // Só permite gerar se não estiver treinando e tiver modelo carregado
+            const prontoParaGerar = txt.includes('pronto') || txt.includes('concluido');
+            document.getElementById('btnGerar').disabled = treinoAtivo;
+        }
+        setInterval(checarStatus, 1000);
+        checarStatus();
+
+        async function iniciarTreino() {
+            document.getElementById('statusBox').innerText = "Iniciando treino...";
+            await fetch('/treinar');
+        }
+
+        async function gerarTexto() {
+            const seed = document.getElementById('seedInput').value;
+            const temp = document.getElementById('tempSlider').value;
+            const tam = document.getElementById('tamSlider').value;
+            
+            const output = document.getElementById('outputBox');
+            output.innerText = "Gerando...";
+            document.getElementById('btnGerar').disabled = true;
+
+            try {
+                // Codifica a seed para URL (ex: troca espaço por %20)
+                const seedEncoded = encodeURIComponent(seed);
+                const res = await fetch(`/gerar?seed=${seedEncoded}&temp=${temp}&tam=${tam}`);
+                const texto = await res.text();
+                output.innerText = seed + " " + texto; // Mostra a seed + o que a IA gerou
+            } catch (e) {
+                output.innerText = "Erro ao gerar texto: " + e;
+            }
+            document.getElementById('btnGerar').disabled = false;
+        }
+		
+        async function uploadPDF() {
+            const fileInput = document.getElementById('pdfInput');
+            if (fileInput.files.length === 0) {
+                alert("Selecione um arquivo PDF primeiro.");
+                return;
+            }
+            
+            const file = fileInput.files[0];
+            const statusBox = document.getElementById('statusBox');
+            statusBox.innerText = "Enviando PDF e extraindo texto...";
+
+            try {
+                // Envia o arquivo cru direto no corpo do POST
+                const res = await fetch('/upload_pdf', { 
+                    method: 'POST', 
+                    body: file,
+                    headers: { 'Content-Type': 'application/pdf' }
+                });
+                
+                const txt = await res.text();
+                
+                if (txt.includes("Erro")) {
+                    statusBox.innerText = txt;
+                } else {
+                    statusBox.innerText = "Texto extraído! Iniciando treino...";
+                }
+            } catch (e) {
+                statusBox.innerText = "Erro no upload: " + e;
+            }
+        }
+    </script>
+</body>
+</html>

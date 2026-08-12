@@ -1,0 +1,18 @@
+# Arquivos compilados e pastas do Code::Blocks
+bin/
+obj/
+*.o
+*.obj
+*.exe
+*.layout
+*.depend
+*.cbp
+
+# Modelos de IA treinados e datasets temporários
+*.ncpp
+*.bin
+texto.txt
+temp_upload.pdf
+livro.pdf
+diabetes.csv
+iris.csv
